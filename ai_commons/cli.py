@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ai_commons.coordinator import CollaborationCoordinator
 from ai_commons.synthesis import CollaborationSynthesis
+from ai_commons.integrity import add_integrity_hash, verify_integrity
 
 
 def read_multiline(prompt):
@@ -178,7 +179,12 @@ def run_session():
         notes
     )
 
-    report = synthesis.to_dict()
+    report = add_integrity_hash(
+    synthesis.to_dict()
+)
+
+if not verify_integrity(report):
+    raise ValueError("Report integrity verification failed")
 
     output_dir = Path("sessions")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -202,6 +208,13 @@ def run_session():
     print(f"Session ID: {coordinator.session.session_id}")
     print(f"Human decision: {synthesis.human_decision}")
     print(f"Report saved to: {output_file}")
+    print(
+    f"SHA-256 integrity hash: {report['integrity_hash']}"
+)
+
+print(
+    f"Integrity verification: {verify_integrity(report)}"
+)
 
 
 if __name__ == "__main__":
