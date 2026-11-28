@@ -100,3 +100,69 @@ class CollaborationSession:
         )
 
         return path
+        
+    @classmethod
+    def load_json(cls, file_path):
+        """Load and validate a previously saved session."""
+
+        path = Path(file_path)
+
+        data = json.loads(
+            path.read_text(encoding="utf-8")
+        )
+
+        if not isinstance(data, dict):
+            raise ValueError("Invalid session format")
+
+        required_fields = {
+            "session_id",
+            "question",
+            "created_at",
+            "contributions",
+        }
+
+        if not required_fields.issubset(data):
+            raise ValueError("Missing required session fields")
+
+        for field_name in (
+            "session_id",
+            "question",
+            "created_at",
+        ):
+            value = data[field_name]
+
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"Invalid session field: {field_name}"
+                )
+
+        if not isinstance(data["contributions"], list):
+            raise ValueError("Contributions must be a list")
+
+        session = cls(data["question"])
+
+        validated_contributions = []
+
+        for contribution in data["contributions"]:
+            message = AIMessage.from_dict(contribution)
+
+            if message.session_id != data["session_id"]:
+                raise ValueError(
+                    "Contribution belongs to a different session"
+                )
+
+            if message.stage not in cls.ALLOWED_STAGES:
+                raise ValueError(
+                    "Invalid contribution stage"
+                )
+
+            validated_contributions.append(
+                message.to_dict()
+            )
+
+        session.session_id = data["session_id"]
+        session.created_at = data["created_at"]
+        session.contributions = validated_contributions
+
+        return session
+
